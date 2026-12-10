@@ -214,4 +214,20 @@ gcloud builds submit --config cloudbuild.yaml \
   --substitutions=_CLOUDSQL_INSTANCE=$PROJECT_ID:$REGION:users-db
 ```
 
-For CI/CD, connect the repository to a Cloud Build trigger on pushes to `main` that uses `cloudbuild.yaml`.
+## Deployment evidence (GCP)
+
+The API is deployed on **Google Cloud Run** through the `cloudbuild.yaml` pipeline.
+
+- **Live API:**  https://user-management-api-gvfuzxv5xq-uc.a.run.app/
+- **Swagger UI:**  https://user-management-api-gvfuzxv5xq-uc.a.run.app/docs
+
+### 1. Cloud Build pipeline
+
+<img width="510" height="217" alt="image" src="https://github.com/user-attachments/assets/d93f31d2-917b-4afa-bb97-0ded81de6998" />
+
+
+### 2. Swagger documentation
+<img width="813" height="464" alt="image" src="https://github.com/user-attachments/assets/601145ba-1a33-41d4-9d09-a6f8784afb6f" />
+
+
+<img width="945" height="351" alt="image" src="https://github.com/user-attachments/assets/fdbbd011-fd1e-4a90-a702-e406be276f71" />
