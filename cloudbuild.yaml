@@ -1,0 +1,77 @@
+# Google Cloud Build pipeline: test -> build -> push -> deploy to Cloud Run.
+#
+# Run manually:
+#   gcloud builds submit --config cloudbuild.yaml \
+#     --substitutions=_REGION=us-central1,_SERVICE=user-management-api
+# or connect the GitHub repo with a Cloud Build trigger on push to main.
+#
+# Database: the DATABASE_URL secret (Secret Manager) holds the Cloud SQL
+# PostgreSQL URL. If _CLOUDSQL_INSTANCE is empty the service uses SQLite
+# (only for demos: data is lost when the instance restarts).
+
+substitutions:
+  _REGION: us-central1
+  _SERVICE: user-management-api
+  _AR_REPO: containers                 # Artifact Registry Docker repository
+  _CLOUDSQL_INSTANCE: ""               # e.g. my-project:us-central1:users-db
+  _DB_SECRET: database-url             # Secret Manager secret with DATABASE_URL
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  dynamicSubstitutions: true
+
+steps:
+  # 1. Build the test stage of the Docker image (app + dev dependencies).
+  - id: build-test-image
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "--target", "test", "-t", "${_SERVICE}-test", "."]
+
+  # 2. Run the pytest suite inside that image; a failure stops the pipeline.
+  - id: run-tests
+    name: gcr.io/cloud-builders/docker
+    args: ["run", "--rm", "${_SERVICE}-test"]
+
+  # 3. Build the slim runtime image (reuses cached layers from step 1).
+  - id: build-image
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --target=runtime
+      - -t=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE}:${BUILD_ID}
+      - -t=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE}:latest
+      - .
+
+  # 4. Push both tags to Artifact Registry.
+  - id: push-image
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "--all-tags", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE}"]
+
+  # 5. Deploy the new image to Cloud Run.
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        DB_FLAGS=""
+        if [ -n "${_CLOUDSQL_INSTANCE}" ]; then
+          DB_FLAGS="--add-cloudsql-instances=${_CLOUDSQL_INSTANCE} --set-secrets=DATABASE_URL=${_DB_SECRET}:latest"
+        fi
+        gcloud run deploy "${_SERVICE}" \
+          --image="${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE}:${BUILD_ID}" \
+          --region="${_REGION}" \
+          --platform=managed \
+          --allow-unauthenticated \
+          --port=8080 \
+          --cpu=1 --memory=512Mi \
+          --min-instances=0 --max-instances=3 \
+          --set-env-vars=LOG_LEVEL=INFO \
+          ${DB_FLAGS}
+        gcloud run services describe "${_SERVICE}" --region="${_REGION}" --format='value(status.url)'
+
+images:
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE}:${BUILD_ID}
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE}:latest
+
+timeout: 1200s
