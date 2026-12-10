@@ -221,6 +221,9 @@ The API is deployed on **Google Cloud Run** through the `cloudbuild.yaml` pipeli
 - **Live API:**  https://user-management-api-gvfuzxv5xq-uc.a.run.app/
 - **Swagger UI:**  https://user-management-api-gvfuzxv5xq-uc.a.run.app/docs
 
+<img width="812" height="376" alt="image" src="https://github.com/user-attachments/assets/c2f5a778-64f6-4ce5-9dbf-c2083d8fb5a2" />
+
+
 ### 1. Cloud Build pipeline
 
 <img width="510" height="217" alt="image" src="https://github.com/user-attachments/assets/d93f31d2-917b-4afa-bb97-0ded81de6998" />
